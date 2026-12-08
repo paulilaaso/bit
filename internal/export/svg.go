@@ -6,7 +6,6 @@ package export
 import (
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -37,14 +36,7 @@ func TerminalAspectRatioSVGOptions() SVGOptions {
 type svgSegment struct {
 	x, y     int // Top-left in viewbox units
 	w, h     int // Dimensions in viewbox units
-	opacity  float64
 	colorHex string
-}
-
-// paintKey identifies the fill applied to a segment
-type paintKey struct {
-	colorHex string
-	opacity  float64
 }
 
 // GenerateSVG creates an SVG document from rendered ANSI lines.
@@ -69,36 +61,31 @@ func GenerateSVG(lines []string, options SVGOptions) (string, error) {
 			maxWidth = lineWidth
 		}
 	}
-	if maxWidth == 0 {
-		maxWidth = 1
-	}
-
 	imgWidth := maxWidth * options.CellWidth
 	imgHeight := len(lines) * options.CellHeight
 
 	// Collect segments grouped by paint
-	paints := make(map[paintKey][]string)
+	paints := make(map[string][]string)
 
 	for lineIdx, line := range lines {
 		segments := svgLineSegments(line, lineIdx, options)
 		runs := mergeSvgRuns(segments)
 		for _, run := range runs {
-			key := paintKey{colorHex: run.colorHex, opacity: run.opacity}
+			key := run.colorHex
 			paints[key] = append(paints[key], svgRunPath(run))
 		}
 	}
 
-	// Sort paint keys for deterministic output (color, then opacity)
-	keys := make([]paintKey, 0, len(paints))
-	for k := range paints {
-		keys = append(keys, k)
+	if len(paints) == 0 {
+		return "", fmt.Errorf("no content to export")
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].colorHex != keys[j].colorHex {
-			return keys[i].colorHex < keys[j].colorHex
-		}
-		return keys[i].opacity < keys[j].opacity
-	})
+
+	// Sort fill colors for deterministic output.
+	keys := make([]string, 0, len(paints))
+	for key := range paints {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 %d %d\" width=\"%d\" height=\"%d\">\n",
@@ -106,8 +93,8 @@ func GenerateSVG(lines []string, options SVGOptions) (string, error) {
 
 	for _, key := range keys {
 		paths := paints[key]
-		sb.WriteString(fmt.Sprintf("  <path fill=\"%s\" fill-opacity=\"%s\" d=\"%s\"/>\n",
-			key.colorHex, formatOpacity(key.opacity), strings.Join(paths, "")))
+		sb.WriteString(fmt.Sprintf("  <path fill=\"%s\" d=\"%s\"/>\n",
+			key, strings.Join(paths, "")))
 	}
 
 	sb.WriteString("</svg>\n")
@@ -123,13 +110,13 @@ func svgLineSegments(line string, lineIdx int, options SVGOptions) []svgSegment 
 		y := int(float64(lineIdx)*float64(options.CellHeight) + g.fracY*float64(options.CellHeight))
 		w := int(g.fracW * float64(options.CellWidth))
 		h := int(g.fracH * float64(options.CellHeight))
+		paint := g.paintRGB(rgb)
 		segments = append(segments, svgSegment{
 			x:        x,
 			y:        y,
 			w:        w,
 			h:        h,
-			opacity:  g.alpha,
-			colorHex: fmt.Sprintf("#%02x%02x%02x", rgb[0], rgb[1], rgb[2]),
+			colorHex: fmt.Sprintf("#%02x%02x%02x", paint[0], paint[1], paint[2]),
 		})
 	})
 
@@ -144,7 +131,7 @@ func mergeSvgRuns(segments []svgSegment) []svgSegment {
 		if n := len(runs); n > 0 {
 			prev := &runs[n-1]
 			if seg.y == prev.y && seg.h == prev.h &&
-				seg.opacity == prev.opacity && seg.colorHex == prev.colorHex &&
+				seg.colorHex == prev.colorHex &&
 				seg.x == prev.x+prev.w {
 				prev.w += seg.w
 				continue
@@ -159,9 +146,4 @@ func mergeSvgRuns(segments []svgSegment) []svgSegment {
 // svgRunPath returns the path data for a run's rectangle, relative to previous subpath
 func svgRunPath(run svgSegment) string {
 	return fmt.Sprintf("M%d %dh%dv%dh-%dz", run.x, run.y, run.w, run.h, run.w)
-}
-
-// formatOpacity renders an opacity value compactly (e.g. 0.25, 1)
-func formatOpacity(opacity float64) string {
-	return strconv.FormatFloat(opacity, 'f', -1, 64)
 }

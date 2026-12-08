@@ -85,21 +85,14 @@ func GeneratePNG(lines []string, options PNGOptions) ([]byte, error) {
 }
 
 // renderLineToImage renders a single line of ANSI text to the image.
-// Shade alpha is resolved into the RGB value (opaque pixels), matching
-// the shared cell semantics in cells.go.
 func renderLineToImage(img *image.RGBA, line string, lineIdx int, options PNGOptions) {
 	forEachPaintedCell(line, func(col int, r rune, rgb [3]uint8, g cellGeometry) {
 		x := int((float64(col) + g.fracX) * float64(options.CellWidth))
 		y := int(float64(lineIdx)*float64(options.CellHeight) + g.fracY*float64(options.CellHeight))
 		w := int(g.fracW * float64(options.CellWidth))
 		h := int(g.fracH * float64(options.CellHeight))
-		c := color.RGBA{
-			R: uint8(float64(rgb[0]) * g.alpha),
-			G: uint8(float64(rgb[1]) * g.alpha),
-			B: uint8(float64(rgb[2]) * g.alpha),
-			A: 255,
-		}
-		fillRect(img, x, y, w, h, c)
+		paint := g.paintRGB(rgb)
+		fillRect(img, x, y, w, h, color.RGBA{R: paint[0], G: paint[1], B: paint[2], A: 255})
 	})
 }
 

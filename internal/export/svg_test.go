@@ -4,6 +4,9 @@
 package export
 
 import (
+	"bytes"
+	"fmt"
+	"image/png"
 	"strings"
 	"testing"
 )
@@ -23,15 +26,8 @@ func TestGenerateSVG_NilInput(t *testing.T) {
 }
 
 func TestGenerateSVG_OnlySpaces(t *testing.T) {
-	svg, err := GenerateSVG([]string{"   "}, DefaultSVGOptions())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.Contains(svg, "<svg") || !strings.Contains(svg, "</svg>") {
-		t.Error("expected SVG document structure")
-	}
-	if strings.Contains(svg, "<path") {
-		t.Error("expected no painted paths for spaces-only input")
+	if _, err := GenerateSVG([]string{"   ", ""}, DefaultSVGOptions()); err == nil {
+		t.Fatal("expected error for spaces-only input")
 	}
 }
 
@@ -112,17 +108,32 @@ func TestGenerateSVG_HalfBlocks(t *testing.T) {
 	}
 }
 
-func TestGenerateSVG_ShadeOpacity(t *testing.T) {
-	lines := []string{
-		"\x1b[38;2;255;255;255m░\x1b[0m",
-	}
-	svg, err := GenerateSVG(lines, DefaultSVGOptions())
+func TestGenerateSVG_ShadeColorsMatchPNG(t *testing.T) {
+	lines := []string{"\x1b[38;2;255;128;64m░▒▓\x1b[0m "}
+	svg, err := GenerateSVG(lines, TerminalAspectRatioSVGOptions())
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
 
-	if !strings.Contains(svg, `fill-opacity="0.25"`) {
-		t.Errorf("expected fill-opacity 0.25 for light shade, got: %s", svg)
+	data, err := GeneratePNG(lines, TerminalAspectRatioPNGOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for col, shade := range []string{"light", "medium", "dark"} {
+		x := col * CellSize
+		r, g, b, a := img.At(x, 0).RGBA()
+		path := fmt.Sprintf(`<path fill="#%02x%02x%02x" d="M%d 0h16v32h-16z"/>`, r>>8, g>>8, b>>8, x)
+		if a != 0xffff || !strings.Contains(svg, path) {
+			t.Errorf("%s shade should match the opaque PNG cell %s; got %s", shade, path, svg)
+		}
+	}
+	if strings.Count(svg, "<path") != 3 {
+		t.Errorf("expected paths for the three painted cells only: %s", svg)
 	}
 }
 

@@ -16,12 +16,12 @@ const CellSize = 16
 
 // Unicode block characters
 const (
-	FullBlock       = '█' // U+2588
-	UpperHalfBlock  = '▀' // U+2580
-	LowerHalfBlock  = '▄' // U+2584
-	LightShade      = '░' // U+2591
-	MediumShade     = '▒' // U+2592
-	DarkShade       = '▓' // U+2593
+	FullBlock      = '█' // U+2588
+	UpperHalfBlock = '▀' // U+2580
+	LowerHalfBlock = '▄' // U+2584
+	LightShade     = '░' // U+2591
+	MediumShade    = '▒' // U+2592
+	DarkShade      = '▓' // U+2593
 )
 
 // Brightness multipliers for shade characters (0.0 - 1.0)
@@ -44,11 +44,20 @@ var (
 
 // cellGeometry describes the painted span of one character cell in
 // fractional cell units (0.0-1.0 relative to the cell's box).
-// alpha is 1.0 for solid cells and the shade brightness for shade characters.
+// brightness is 1.0 for solid cells and lower for shade characters.
 type cellGeometry struct {
 	fracX, fracY float64 // Top-left of the span, relative to the cell
 	fracW, fracH float64 // Size of the span, relative to the cell
-	alpha        float64
+	brightness   float64
+}
+
+// paintRGB applies the shade's brightness to an opaque fill color.
+func (g cellGeometry) paintRGB(rgb [3]uint8) [3]uint8 {
+	return [3]uint8{
+		uint8(float64(rgb[0]) * g.brightness),
+		uint8(float64(rgb[1]) * g.brightness),
+		uint8(float64(rgb[2]) * g.brightness),
+	}
 }
 
 // forEachPaintedCell walks one line of ANSI-colored text, invoking fn for
@@ -102,20 +111,20 @@ func forEachPaintedCell(line string, fn func(col int, r rune, rgb [3]uint8, g ce
 func cellGeometryFor(r rune) (cellGeometry, bool) {
 	switch r {
 	case FullBlock:
-		return cellGeometry{fracW: 1, fracH: 1, alpha: 1.0}, true
+		return cellGeometry{fracW: 1, fracH: 1, brightness: 1.0}, true
 	case UpperHalfBlock:
-		return cellGeometry{fracW: 1, fracH: 0.5, alpha: 1.0}, true
+		return cellGeometry{fracW: 1, fracH: 0.5, brightness: 1.0}, true
 	case LowerHalfBlock:
-		return cellGeometry{fracY: 0.5, fracW: 1, fracH: 0.5, alpha: 1.0}, true
+		return cellGeometry{fracY: 0.5, fracW: 1, fracH: 0.5, brightness: 1.0}, true
 	case LightShade:
-		return cellGeometry{fracW: 1, fracH: 1, alpha: LightShadeBrightness}, true
+		return cellGeometry{fracW: 1, fracH: 1, brightness: LightShadeBrightness}, true
 	case MediumShade:
-		return cellGeometry{fracW: 1, fracH: 1, alpha: MediumShadeBrightness}, true
+		return cellGeometry{fracW: 1, fracH: 1, brightness: MediumShadeBrightness}, true
 	case DarkShade:
-		return cellGeometry{fracW: 1, fracH: 1, alpha: DarkShadeBrightness}, true
+		return cellGeometry{fracW: 1, fracH: 1, brightness: DarkShadeBrightness}, true
 	default:
 		if unicode.IsPrint(r) && r != ' ' {
-			return cellGeometry{fracW: 1, fracH: 1, alpha: 1.0}, true
+			return cellGeometry{fracW: 1, fracH: 1, brightness: 1.0}, true
 		}
 		return cellGeometry{}, false
 	}
