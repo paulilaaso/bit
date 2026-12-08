@@ -11,6 +11,8 @@ import (
 	"github.com/paulilaaso/bit/internal/ui"
 )
 
+var version = "0.5.0"
+
 func main() {
 	// Define CLI flags
 	var fontName string
@@ -27,7 +29,7 @@ func main() {
 	var shadowStyle int
 	var alignment string
 	var list bool
-	var version bool
+	var showVersion bool
 	var loadFontPath string
 
 	flag.StringVar(&fontName, "font", "", "Font name to use (default: first available font)")
@@ -44,7 +46,7 @@ func main() {
 	flag.IntVar(&shadowStyle, "shadow-style", 1, "Shadow style: 0 (light), 1 (medium), 2 (dark)")
 	flag.StringVar(&alignment, "align", "center", "Text alignment: left, center, right")
 	flag.BoolVar(&list, "list", false, "List all available fonts")
-	flag.BoolVar(&version, "version", false, "Show version information")
+	flag.BoolVar(&showVersion, "version", false, "Show version information")
 	flag.StringVar(&loadFontPath, "load", "", "Path to a custom font file (.bit) OR a directory of fonts")
 
 	flag.Usage = func() {
@@ -85,9 +87,9 @@ func main() {
 	}
 
 	// Show version
-	if version {
+	if showVersion {
 		fmt.Println("Bit - Terminal ANSI Logo Designer & Font Library")
-		fmt.Println("Version: 0.4.0")
+		fmt.Printf("Version: %s\n", version)
 		fmt.Println("https://github.com/paulilaaso/bit")
 		return
 	}
@@ -108,7 +110,7 @@ func main() {
 	}
 
 	// If no arguments provided, start interactive UI
-	if flag.NArg() == 0 && !list && !version {
+	if flag.NArg() == 0 && !list && !showVersion {
 		m, err := ui.InitialModel()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error initializing application: %v\n", err)
