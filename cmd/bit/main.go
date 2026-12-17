@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/paulilaaso/bit/ansifonts"
+	"github.com/paulilaaso/bit/internal/export"
 	"github.com/paulilaaso/bit/internal/ui"
 )
 
@@ -31,6 +32,7 @@ func main() {
 	var list bool
 	var showVersion bool
 	var loadFontPath string
+	var outputPath string
 
 	flag.StringVar(&fontName, "font", "", "Font name to use (default: first available font)")
 	flag.StringVar(&textColor, "color", "", "Text color: ANSI code (31) or hex (#FF0000)")
@@ -48,6 +50,7 @@ func main() {
 	flag.BoolVar(&list, "list", false, "List all available fonts")
 	flag.BoolVar(&showVersion, "version", false, "Show version information")
 	flag.StringVar(&loadFontPath, "load", "", "Path to a custom font file (.bit) OR a directory of fonts")
+	flag.StringVar(&outputPath, "output", "", "Write the render to an image file (.png or .svg) instead of the terminal")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Bit - Terminal ANSI Logo Designer & Font Library\n\n")
@@ -71,6 +74,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "  bit -font pressstart -color 32 -shadow \"Shadow\"        # With shadow\n")
 		fmt.Fprintf(os.Stderr, "  bit -load ./myfont.bit \"Custom\"                        # Load custom font file\n")
 		fmt.Fprintf(os.Stderr, "  bit -load ./fonts/ -list                               # Load custom font directory\n")
+		fmt.Fprintf(os.Stderr, "  bit -font dogica -color 34 -output logo.png \"Logo\"     # Export to PNG (or .svg)\n")
 		fmt.Fprintf(os.Stderr, "  bit \"H\\+el\\+lo W\\-orld\"                                # Inline kerning: \\+ adds, \\- removes space\n")
 	}
 
@@ -256,6 +260,22 @@ func main() {
 
 	// Render and print
 	rendered := ansifonts.RenderTextWithOptions(text, font, options)
+
+	// Export to an image file instead of printing
+	if outputPath != "" {
+		data, err := export.GenerateImageForPath(rendered, outputPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error exporting: %v\n", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(outputPath, data, 0644); err != nil {
+			fmt.Fprintf(os.Stderr, "Error writing '%s': %v\n", outputPath, err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "Exported to %s\n", outputPath)
+		return
+	}
+
 	for _, line := range rendered {
 		fmt.Println(line)
 	}

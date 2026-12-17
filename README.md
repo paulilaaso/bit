@@ -222,6 +222,9 @@ bit -font gohufontb -color 93 -align right "Go\nRight"
 
 # Inline custom kerning: \+ adds space, \- removes space
 bit "H\+el\+lo W\-orld"
+
+# Export to an image file (.png or .svg, transparent background)
+bit -font dogica -color 34 -gradient 36 -output logo.png "Logo"
 ```
 
 #### CLI Options
@@ -242,6 +245,7 @@ bit "H\+el\+lo W\-orld"
 | `-shadow-style`   | Shadow style                   | 0 (light), 1 (medium), 2 (dark)        |
 | `-align`          | Text alignment                 | left, center, right                     |
 | `-list`           | List all available fonts       | -                                       |
+| `-output`         | Write to an image file instead of the terminal | Path ending in `.png` or `.svg` |
 
 #### Available Colors
 
@@ -359,6 +363,8 @@ All exports include:
 - Ready-to-run code
 
 PNG and SVG exports preserve the exact appearance of your terminal art with transparent backgrounds. SVG exports merge adjacent same-color cells into compact vector paths.
+
+PNG and SVG are also available from the CLI with `-output` (see [CLI Options](#cli-options)).
 
 ---
 
